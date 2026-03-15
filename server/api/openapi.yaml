@@ -1,0 +1,497 @@
+openapi: 3.0.3
+info:
+  contact:
+    email: support@example.com
+    name: API Support
+  description: 基于 OpenAPI 规范的待办事项管理 API，支持完整的 CRUD 操作
+  title: Todo List API
+  version: 1.0.0
+servers:
+- description: 本地开发服务器
+  url: http://localhost:8080/api/v1
+paths:
+  /todos:
+    get:
+      description: 支持分页和按完成状态筛选
+      operationId: listTodos
+      parameters:
+      - description: 页码（从1开始）
+        explode: true
+        in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+        style: form
+      - description: 每页数量
+        explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      - description: 按完成状态筛选
+        explode: true
+        in: query
+        name: completed
+        required: false
+        schema:
+          type: boolean
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoListResponse"
+          description: 成功返回待办事项列表
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 服务器内部错误
+      summary: 获取待办事项列表
+      tags:
+      - Todos
+    post:
+      description: 创建一个新的待办事项
+      operationId: createTodo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTodoRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoResponse"
+          description: 创建成功
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 服务器内部错误
+      summary: 创建待办事项
+      tags:
+      - Todos
+  /todos/{id}:
+    delete:
+      description: 删除指定的待办事项
+      operationId: deleteTodo
+      parameters:
+      - description: 待办事项 ID
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "204":
+          description: 删除成功
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 待办事项不存在
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 服务器内部错误
+      summary: 删除待办事项
+      tags:
+      - Todos
+    get:
+      description: 根据 ID 获取待办事项详情
+      operationId: getTodo
+      parameters:
+      - description: 待办事项 ID
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoResponse"
+          description: 成功返回待办事项
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 待办事项不存在
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 服务器内部错误
+      summary: 获取单个待办事项
+      tags:
+      - Todos
+    put:
+      description: 更新待办事项的标题、描述或完成状态
+      operationId: updateTodo
+      parameters:
+      - description: 待办事项 ID
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTodoRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoResponse"
+          description: 更新成功
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 待办事项不存在
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 服务器内部错误
+      summary: 更新待办事项
+      tags:
+      - Todos
+  /todos/{id}/complete:
+    patch:
+      description: 快速将待办事项标记为已完成状态
+      operationId: completeTodo
+      parameters:
+      - description: 待办事项 ID
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoResponse"
+          description: 标记成功
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 待办事项不存在
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 服务器内部错误
+      summary: 标记待办事项为已完成
+      tags:
+      - Todos
+components:
+  schemas:
+    Todo:
+      example:
+        createdAt: 2026-03-16T08:00:00Z
+        dueDate: 2026-03-20T23:59:59Z
+        description: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+        id: todo_001
+        completed: false
+        title: 完成 OpenAPI 规范学习
+        priority: high
+        updatedAt: 2026-03-16T08:00:00Z
+      properties:
+        id:
+          description: 待办事项唯一标识
+          example: todo_001
+          type: string
+        title:
+          description: 待办事项标题
+          example: 完成 OpenAPI 规范学习
+          type: string
+        description:
+          description: 待办事项详细描述
+          example: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+          type: string
+        completed:
+          description: 是否已完成
+          example: false
+          type: boolean
+        priority:
+          description: 优先级
+          enum:
+          - low
+          - medium
+          - high
+          example: high
+          type: string
+        dueDate:
+          description: 截止日期
+          example: 2026-03-20T23:59:59Z
+          format: date-time
+          type: string
+        createdAt:
+          description: 创建时间
+          example: 2026-03-16T08:00:00Z
+          format: date-time
+          type: string
+        updatedAt:
+          description: 更新时间
+          example: 2026-03-16T08:00:00Z
+          format: date-time
+          type: string
+      required:
+      - completed
+      - createdAt
+      - id
+      - title
+      - updatedAt
+      type: object
+    CreateTodoRequest:
+      example:
+        dueDate: 2026-03-20T23:59:59Z
+        description: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+        title: 完成 OpenAPI 规范学习
+        priority: high
+      properties:
+        title:
+          description: 待办事项标题
+          example: 完成 OpenAPI 规范学习
+          maxLength: 200
+          minLength: 1
+          type: string
+        description:
+          description: 待办事项详细描述
+          example: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+          maxLength: 1000
+          type: string
+        priority:
+          description: 优先级，默认为 medium
+          enum:
+          - low
+          - medium
+          - high
+          example: high
+          type: string
+        dueDate:
+          description: 截止日期
+          example: 2026-03-20T23:59:59Z
+          format: date-time
+          type: string
+      required:
+      - title
+      type: object
+    UpdateTodoRequest:
+      example:
+        dueDate: 2000-01-23T04:56:07.000+00:00
+        description: description
+        completed: true
+        title: 完成 OpenAPI 规范学习
+        priority: low
+      properties:
+        title:
+          description: 待办事项标题
+          example: 完成 OpenAPI 规范学习
+          maxLength: 200
+          minLength: 1
+          type: string
+        description:
+          description: 待办事项详细描述
+          maxLength: 1000
+          type: string
+        completed:
+          description: 是否已完成
+          type: boolean
+        priority:
+          description: 优先级
+          enum:
+          - low
+          - medium
+          - high
+          type: string
+        dueDate:
+          description: 截止日期
+          format: date-time
+          type: string
+      type: object
+    TodoResponse:
+      example:
+        code: 0
+        data:
+          createdAt: 2026-03-16T08:00:00Z
+          dueDate: 2026-03-20T23:59:59Z
+          description: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+          id: todo_001
+          completed: false
+          title: 完成 OpenAPI 规范学习
+          priority: high
+          updatedAt: 2026-03-16T08:00:00Z
+        message: success
+      properties:
+        code:
+          description: 状态码
+          example: 0
+          type: integer
+        message:
+          description: 状态消息
+          example: success
+          type: string
+        data:
+          $ref: "#/components/schemas/Todo"
+      required:
+      - code
+      - data
+      - message
+      type: object
+    TodoListResponse:
+      example:
+        code: 0
+        data:
+          total: 100
+          limit: 10
+          page: 1
+          items:
+          - createdAt: 2026-03-16T08:00:00Z
+            dueDate: 2026-03-20T23:59:59Z
+            description: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+            id: todo_001
+            completed: false
+            title: 完成 OpenAPI 规范学习
+            priority: high
+            updatedAt: 2026-03-16T08:00:00Z
+          - createdAt: 2026-03-16T08:00:00Z
+            dueDate: 2026-03-20T23:59:59Z
+            description: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+            id: todo_001
+            completed: false
+            title: 完成 OpenAPI 规范学习
+            priority: high
+            updatedAt: 2026-03-16T08:00:00Z
+        message: success
+      properties:
+        code:
+          description: 状态码
+          example: 0
+          type: integer
+        message:
+          description: 状态消息
+          example: success
+          type: string
+        data:
+          $ref: "#/components/schemas/TodoListResponse_data"
+      required:
+      - code
+      - data
+      - message
+      type: object
+    ErrorResponse:
+      example:
+        code: 400
+        message: "请求参数错误: title 不能为空"
+      properties:
+        code:
+          description: 错误码
+          example: 400
+          type: integer
+        message:
+          description: 错误消息
+          example: "请求参数错误: title 不能为空"
+          type: string
+      required:
+      - code
+      - message
+      type: object
+    TodoListResponse_data:
+      example:
+        total: 100
+        limit: 10
+        page: 1
+        items:
+        - createdAt: 2026-03-16T08:00:00Z
+          dueDate: 2026-03-20T23:59:59Z
+          description: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+          id: todo_001
+          completed: false
+          title: 完成 OpenAPI 规范学习
+          priority: high
+          updatedAt: 2026-03-16T08:00:00Z
+        - createdAt: 2026-03-16T08:00:00Z
+          dueDate: 2026-03-20T23:59:59Z
+          description: 阅读 OpenAPI 3.0 官方文档，编写一个示例 API
+          id: todo_001
+          completed: false
+          title: 完成 OpenAPI 规范学习
+          priority: high
+          updatedAt: 2026-03-16T08:00:00Z
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Todo"
+          type: array
+        total:
+          description: 总数
+          example: 100
+          type: integer
+        page:
+          description: 当前页码
+          example: 1
+          type: integer
+        limit:
+          description: 每页数量
+          example: 10
+          type: integer
+      required:
+      - items
+      - limit
+      - page
+      - total
+      type: object
