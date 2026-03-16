@@ -19,41 +19,65 @@ import (
 // Route is the information for every URI.
 type Route struct {
 	// Name is the name of this Route.
-	Name		string
+	Name string
 	// Method is the string for the HTTP method. ex) GET, POST etc..
-	Method		string
+	Method string
 	// Pattern is the pattern of the URI.
-	Pattern	 	string
+	Pattern string
 	// HandlerFunc is the handler function of this route.
-	HandlerFunc	gin.HandlerFunc
+	HandlerFunc gin.HandlerFunc
+	// RequireAuth indicates if this route requires authentication
+	RequireAuth bool
 }
 
 // NewRouter returns a new router.
-func NewRouter(handleFunctions ApiHandleFunctions) *gin.Engine {
-	return NewRouterWithGinEngine(gin.Default(), handleFunctions)
+func NewRouter(handleFunctions ApiHandleFunctions, jwtConfig JWTConfig) *gin.Engine {
+	return NewRouterWithGinEngine(gin.Default(), handleFunctions, jwtConfig)
 }
 
-// NewRouter add routes to existing gin engine.
-func NewRouterWithGinEngine(router *gin.Engine, handleFunctions ApiHandleFunctions) *gin.Engine {
+// NewRouterWithGinEngine add routes to existing gin engine.
+func NewRouterWithGinEngine(router *gin.Engine, handleFunctions ApiHandleFunctions, jwtConfig JWTConfig) *gin.Engine {
+	// 创建认证中间件
+	authMiddleware := AuthMiddleware(jwtConfig)
+
 	for _, route := range getRoutes(handleFunctions) {
 		if route.HandlerFunc == nil {
 			route.HandlerFunc = DefaultHandleFunc
 		}
+
+		// 如果需要认证，包装中间件
+		handler := route.HandlerFunc
+		if route.RequireAuth {
+			handler = wrapWithAuth(authMiddleware, handler)
+		}
+
 		switch route.Method {
 		case http.MethodGet:
-			router.GET(route.Pattern, route.HandlerFunc)
+			router.GET(route.Pattern, handler)
 		case http.MethodPost:
-			router.POST(route.Pattern, route.HandlerFunc)
+			router.POST(route.Pattern, handler)
 		case http.MethodPut:
-			router.PUT(route.Pattern, route.HandlerFunc)
+			router.PUT(route.Pattern, handler)
 		case http.MethodPatch:
-			router.PATCH(route.Pattern, route.HandlerFunc)
+			router.PATCH(route.Pattern, handler)
 		case http.MethodDelete:
-			router.DELETE(route.Pattern, route.HandlerFunc)
+			router.DELETE(route.Pattern, handler)
 		}
 	}
 
 	return router
+}
+
+// wrapWithAuth 将中间件和处理函数包装在一起
+func wrapWithAuth(middleware gin.HandlerFunc, handler gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// 先执行认证中间件
+		middleware(c)
+		// 如果认证通过（没有中止），继续执行原处理函数
+		if !c.IsAborted() {
+			handler(c)
+		}
+	}
 }
 
 // Default handler for not yet implemented routes
@@ -62,48 +86,78 @@ func DefaultHandleFunc(c *gin.Context) {
 }
 
 type ApiHandleFunctions struct {
-
+	// Routes for the AuthAPI part of the API
+	AuthAPI AuthAPI
 	// Routes for the TodosAPI part of the API
 	TodosAPI TodosAPI
 }
 
 func getRoutes(handleFunctions ApiHandleFunctions) []Route {
-	return []Route{ 
+	return []Route{
+		// 公开路由 - 认证相关
+		{
+			"Register",
+			http.MethodPost,
+			"/api/v1/auth/register",
+			handleFunctions.AuthAPI.Register,
+			false, // 不需要认证
+		},
+		{
+			"Login",
+			http.MethodPost,
+			"/api/v1/auth/login",
+			handleFunctions.AuthAPI.Login,
+			false, // 不需要认证
+		},
+		{
+			"GetMe",
+			http.MethodGet,
+			"/api/v1/auth/me",
+			handleFunctions.AuthAPI.GetMe,
+			true, // 需要认证
+		},
+		// 受保护路由 - Todo 相关
 		{
 			"CompleteTodo",
 			http.MethodPatch,
 			"/api/v1/todos/:id/complete",
 			handleFunctions.TodosAPI.CompleteTodo,
+			true, // 需要认证
 		},
 		{
 			"CreateTodo",
 			http.MethodPost,
 			"/api/v1/todos",
 			handleFunctions.TodosAPI.CreateTodo,
+			true, // 需要认证
 		},
 		{
 			"DeleteTodo",
 			http.MethodDelete,
 			"/api/v1/todos/:id",
 			handleFunctions.TodosAPI.DeleteTodo,
+			true, // 需要认证
 		},
 		{
 			"GetTodo",
 			http.MethodGet,
 			"/api/v1/todos/:id",
 			handleFunctions.TodosAPI.GetTodo,
+			true, // 需要认证
 		},
 		{
 			"ListTodos",
 			http.MethodGet,
 			"/api/v1/todos",
 			handleFunctions.TodosAPI.ListTodos,
+			true, // 需要认证
 		},
 		{
 			"UpdateTodo",
 			http.MethodPut,
 			"/api/v1/todos/:id",
 			handleFunctions.TodosAPI.UpdateTodo,
+			true, // 需要认证
 		},
 	}
 }

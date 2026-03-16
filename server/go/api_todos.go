@@ -59,9 +59,24 @@ func sendListSuccess(c *gin.Context, code int, items []Todo, total, page, limit 
 	})
 }
 
+// getCurrentUserID 获取当前用户 ID，如果未授权则返回错误
+func getCurrentUserID(c *gin.Context) (string, bool) {
+	userID, exists := GetCurrentUserID(c)
+	if !exists {
+		sendError(c, http.StatusUnauthorized, "未授权")
+		return "", false
+	}
+	return userID, true
+}
+
 // CreateTodo - Post /api/v1/todos
 // 创建待办事项
 func (api *TodosAPI) CreateTodo(c *gin.Context) {
+	userID, ok := getCurrentUserID(c)
+	if !ok {
+		return
+	}
+
 	var request CreateTodoRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		sendError(c, http.StatusBadRequest, "请求参数错误: "+err.Error())
@@ -87,13 +102,18 @@ func (api *TodosAPI) CreateTodo(c *gin.Context) {
 		DueDate:     request.DueDate,
 	}
 
-	created := api.store.Create(todo)
+	created := api.store.Create(todo, userID)
 	sendTodoSuccess(c, http.StatusCreated, created)
 }
 
 // ListTodos - Get /api/v1/todos
-// 获取待办事项列表
+// 获取当前用户的待办事项列表
 func (api *TodosAPI) ListTodos(c *gin.Context) {
+	userID, ok := getCurrentUserID(c)
+	if !ok {
+		return
+	}
+
 	// 解析分页参数
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	if page < 1 {
@@ -114,16 +134,21 @@ func (api *TodosAPI) ListTodos(c *gin.Context) {
 		}
 	}
 
-	items, total := api.store.List(page, limit, completed)
+	items, total := api.store.List(userID, page, limit, completed)
 	sendListSuccess(c, http.StatusOK, items, total, page, limit)
 }
 
 // GetTodo - Get /api/v1/todos/:id
 // 获取单个待办事项
 func (api *TodosAPI) GetTodo(c *gin.Context) {
+	userID, ok := getCurrentUserID(c)
+	if !ok {
+		return
+	}
+
 	id := c.Param("id")
 
-	todo, exists := api.store.Get(id)
+	todo, exists := api.store.Get(id, userID)
 	if !exists {
 		sendError(c, http.StatusNotFound, "待办事项不存在")
 		return
@@ -135,6 +160,11 @@ func (api *TodosAPI) GetTodo(c *gin.Context) {
 // UpdateTodo - Put /api/v1/todos/:id
 // 更新待办事项
 func (api *TodosAPI) UpdateTodo(c *gin.Context) {
+	userID, ok := getCurrentUserID(c)
+	if !ok {
+		return
+	}
+
 	id := c.Param("id")
 
 	var request UpdateTodoRequest
@@ -149,7 +179,7 @@ func (api *TodosAPI) UpdateTodo(c *gin.Context) {
 		return
 	}
 
-	updated, exists := api.store.Update(id, request)
+	updated, exists := api.store.Update(id, userID, request)
 	if !exists {
 		sendError(c, http.StatusNotFound, "待办事项不存在")
 		return
@@ -161,9 +191,14 @@ func (api *TodosAPI) UpdateTodo(c *gin.Context) {
 // DeleteTodo - Delete /api/v1/todos/:id
 // 删除待办事项
 func (api *TodosAPI) DeleteTodo(c *gin.Context) {
+	userID, ok := getCurrentUserID(c)
+	if !ok {
+		return
+	}
+
 	id := c.Param("id")
 
-	exists := api.store.Delete(id)
+	exists := api.store.Delete(id, userID)
 	if !exists {
 		sendError(c, http.StatusNotFound, "待办事项不存在")
 		return
@@ -175,9 +210,14 @@ func (api *TodosAPI) DeleteTodo(c *gin.Context) {
 // CompleteTodo - Patch /api/v1/todos/:id/complete
 // 标记待办事项为已完成
 func (api *TodosAPI) CompleteTodo(c *gin.Context) {
+	userID, ok := getCurrentUserID(c)
+	if !ok {
+		return
+	}
+
 	id := c.Param("id")
 
-	updated, exists := api.store.Complete(id)
+	updated, exists := api.store.Complete(id, userID)
 	if !exists {
 		sendError(c, http.StatusNotFound, "待办事项不存在")
 		return

@@ -17,15 +17,32 @@ import (
 )
 
 func main() {
-	// 创建 TodosAPI 实例（包含内存存储）
+	// 创建 UserStore
+	userStore := sw.NewUserStore()
+
+	// 获取 JWT 配置
+	jwtConfig := sw.JWTConfigFromEnv()
+
+	// 创建 TodosAPI 实例
+	todosAPI := sw.NewTodosAPI()
+
+	// 创建 AuthAPI 实例
+	authAPI := sw.NewAuthAPI(userStore, jwtConfig)
+
+	// 组装路由
 	routes := sw.ApiHandleFunctions{
-		TodosAPI: *sw.NewTodosAPI(),
+		AuthAPI:  *authAPI,
+		TodosAPI: *todosAPI,
 	}
 
-	log.Printf("🚀 Todo List API Server started on :8080")
+	log.Printf("🚀 Todo List API Server with Auth started on :8080")
 	log.Printf("📚 API Documentation: http://localhost:8080/api/v1/openapi.yaml")
+	log.Printf("🔐 Auth Endpoints:")
+	log.Printf("   POST /api/v1/auth/register - 用户注册")
+	log.Printf("   POST /api/v1/auth/login    - 用户登录")
+	log.Printf("   GET  /api/v1/auth/me       - 获取当前用户")
 
-	router := sw.NewRouter(routes)
+	router := sw.NewRouter(routes, jwtConfig)
 
 	log.Fatal(router.Run(":8080"))
 }

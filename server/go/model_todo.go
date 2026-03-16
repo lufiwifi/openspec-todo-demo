@@ -39,4 +39,7 @@ type Todo struct {
 
 	// 更新时间
 	UpdatedAt time.Time `json:"updatedAt"`
+
+	// 关联用户ID
+	UserID string `json:"userId"`
 }

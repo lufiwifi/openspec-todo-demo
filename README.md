@@ -1,138 +1,114 @@
-# OpenAPI Todo List API Demo
+# OpenSpec Demo - Todo API with User Authentication
 
-基于 OpenAPI 3.0 规范开发的待办事项管理 API，使用 Go + Gin 框架实现。
+基于 [OpenSpec](https://github.com/Fission-AI/OpenSpec) 规范驱动开发的 Todo List API，包含完整的用户认证系统。
+
+## 项目亮点
+
+✅ **OpenSpec 工作流完整演示**：proposal → specs → design → tasks → implementation → archive  
+✅ **用户认证系统**：JWT Token、bcrypt 加密、受保护路由  
+✅ **数据隔离**：每个用户只能访问自己的待办事项  
+✅ **完整的 API**：注册、登录、CRUD、筛选、分页
+
+## 快速开始
+
+```bash
+cd server
+go mod tidy
+go build -o todo-server main.go
+./todo-server
+```
+
+服务器在 `http://localhost:8080` 启动。
+
+## API 端点
+
+### 认证（公开）
+- `POST /api/v1/auth/register` - 用户注册
+- `POST /api/v1/auth/login` - 用户登录
+
+### 用户（需认证）
+- `GET /api/v1/auth/me` - 获取当前用户信息
+
+### 待办事项（需认证）
+- `GET /api/v1/todos` - 获取列表（支持分页、筛选）
+- `POST /api/v1/todos` - 创建
+- `GET /api/v1/todos/:id` - 获取单个
+- `PUT /api/v1/todos/:id` - 更新
+- `DELETE /api/v1/todos/:id` - 删除
+- `PATCH /api/v1/todos/:id/complete` - 快捷标记完成
+
+## 测试示例
+
+```bash
+# 1. 注册
+TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"john","password":"123456"}' | \
+  grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+
+# 2. 使用 Token 访问受保护接口
+curl http://localhost:8080/api/v1/todos \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+## OpenSpec 工作流演示
+
+本项目完整演示了 OpenSpec 的规范驱动开发流程：
+
+```
+1. 起草提案 (opsx:propose)
+   └── openspec/changes/add-user-auth/proposal.md
+
+2. 规范定义 (specs/)
+   └── openspec/changes/add-user-auth/specs/auth-spec.md
+
+3. 技术设计 (design.md)
+   └── openspec/changes/add-user-auth/design.md
+
+4. 任务清单 (tasks.md)
+   └── openspec/changes/add-user-auth/tasks.md
+
+5. AI 实施 (opsx:apply)
+   └── 根据 tasks.md 逐步实现代码
+
+6. 归档 (opsx:archive)
+   └── openspec/changes/archive/2026-03-16-add-user-auth/
+```
+
+查看 `openspec/changes/archive/2026-03-16-add-user-auth/` 了解完整的变更历史。
 
 ## 项目结构
 
 ```
 openspec-demo/
-├── todo-api.yaml          # OpenAPI 规范定义
-├── server/                # 生成的服务端代码
-│   ├── main.go           # 入口文件
-│   ├── go/               # API 实现代码
-│   │   ├── api_todos.go      # API 处理器
-│   │   ├── store.go          # 内存存储层
-│   │   ├── model_*.go        # 数据模型（自动生成）
-│   │   └── routers.go        # 路由定义
-│   └── go.mod            # Go 模块依赖
-├── test_api.sh           # API 测试脚本
-└── README.md             # 项目说明
-```
-
-## API 功能
-
-- ✅ 创建待办事项 (POST /api/v1/todos)
-- ✅ 获取待办事项列表，支持分页和筛选 (GET /api/v1/todos)
-- ✅ 获取单个待办事项 (GET /api/v1/todos/:id)
-- ✅ 更新待办事项 (PUT /api/v1/todos/:id)
-- ✅ 删除待办事项 (DELETE /api/v1/todos/:id)
-- ✅ 快捷标记完成 (PATCH /api/v1/todos/:id/complete)
-
-## 快速开始
-
-### 1. 安装依赖
-
-```bash
-cd server
-go mod tidy
-```
-
-### 2. 编译并运行
-
-```bash
-go build -o todo-server main.go
-./todo-server
-```
-
-服务器将在 `http://localhost:8080` 启动。
-
-### 3. 测试 API
-
-```bash
-# 创建待办事项
-curl -X POST http://localhost:8080/api/v1/todos \
-  -H "Content-Type: application/json" \
-  -d '{"title":"学习 OpenAPI","priority":"high"}'
-
-# 获取列表
-curl http://localhost:8080/api/v1/todos
-
-# 获取单个
-curl http://localhost:8080/api/v1/todos/todo_001
-
-# 更新
-curl -X PUT http://localhost:8080/api/v1/todos/todo_001 \
-  -H "Content-Type: application/json" \
-  -d '{"completed":true}'
-
-# 标记完成
-curl -X PATCH http://localhost:8080/api/v1/todos/todo_001/complete
-
-# 删除
-curl -X DELETE http://localhost:8080/api/v1/todos/todo_001
-```
-
-## 使用 OpenAPI Generator 的命令
-
-本项目使用 [OpenAPI Generator](https://openapi-generator.tech/) 从 OpenAPI 规范生成代码。
-
-### 安装 OpenAPI Generator CLI
-
-```bash
-# 使用 npm 安装
-npm install -g @openapitools/openapi-generator-cli
-
-# 或者使用 Docker
-docker pull openapitools/openapi-generator-cli
-```
-
-### 生成服务端代码
-
-```bash
-# 生成 Go Gin 服务端代码
-openapi-generator-cli generate \
-  -i todo-api.yaml \
-  -g go-gin-server \
-  -o server
-
-# 参数说明：
-# -i, --input-spec    OpenAPI 规范文件路径
-# -g, --generator-name  代码生成器名称
-# -o, --output        输出目录
-```
-
-### 其他常用命令
-
-```bash
-# 查看所有支持的生成器
-openapi-generator-cli list
-
-# 验证 OpenAPI 规范
-openapi-generator-cli validate -i todo-api.yaml
-
-# 生成客户端代码（例如 Python）
-openapi-generator-cli generate \
-  -i todo-api.yaml \
-  -g python \
-  -o client/python
-
-# 生成 HTML 文档
-openapi-generator-cli generate \
-  -i todo-api.yaml \
-  -g html2 \
-  -o docs
+├── openspec/                      # OpenSpec 目录
+│   ├── changes/archive/           # 已归档的变更
+│   │   └── 2026-03-16-add-user-auth/
+│   │       ├── proposal.md        # 提案
+│   │       ├── specs/             # 规范
+│   │       ├── design.md          # 设计
+│   │       └── tasks.md           # 任务清单
+│   └── ...
+├── server/                        # Go 服务端
+│   ├── main.go
+│   ├── go/
+│   │   ├── api_auth.go           # 认证 API
+│   │   ├── api_todos.go          # Todo API
+│   │   ├── middleware_auth.go    # JWT 中间件
+│   │   ├── store_user.go         # 用户存储
+│   │   ├── store.go              # Todo 存储
+│   │   ├── utils_jwt.go          # JWT 工具
+│   │   └── utils_password.go     # 密码工具
+│   └── todo-server               # 可执行文件
+└── README.md
 ```
 
 ## 技术栈
 
-- **OpenAPI 3.0.3** - API 规范定义
-- **Go 1.19+** - 后端语言
-- **Gin** - Web 框架
-- **OpenAPI Generator** - 代码生成工具
-
-## 测试截图
-
-![API测试](api-test.png)
+- **Go 1.19+** + **Gin** 框架
+- **JWT** 身份验证 (github.com/golang-jwt/jwt/v5)
+- **bcrypt** 密码加密 (golang.org/x/crypto/bcrypt)
+- **OpenSpec** 规范驱动开发
 
 ## 许可证
 
